@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Thailand Deep-Dive Itinerary (Sep 27 - Oct 5, 2025)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <style>
+    html,body,#map{height:100%;margin:0;padding:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+    .sidebar{position:absolute;left:12px;top:12px;z-index:1000;background:#fff;padding:12px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);max-width:320px}
+    .sidebar h2{margin:0 0 8px;font-size:16px}
+    .btn{display:inline-block;padding:6px 8px;border-radius:8px;border:1px solid #ddd;margin-right:6px;text-decoration:none;color:#333;font-size:13px}
+    .legend-row{margin:6px 0;font-size:13px}
+    .popup h3{margin:0 0 6px;font-size:15px}
+    .popup p{margin:4px 0;font-size:13px}
+    @media (max-width:640px){.sidebar{max-width:90%;left:6px;right:6px}}
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="sidebar" id="sidebar">
+  <h2>Thailand Deep-Dive • Sep 27 – Oct 5, 2025</h2>
+  <div class="legend-row"><strong>Travelers:</strong> 2 (from Shanghai & Chengdu)</div>
+  <div class="legend-row"><strong>Route:</strong> Bangkok → Pattaya → Chiang Mai → Phuket → Home</div>
+  <div style="margin-top:8px">
+    <a id="fitBtn" class="btn">Fit to route</a>
+    <a id="shareBtn" class="btn">Copy share link</a>
+    <a id="downloadBtn" class="btn">Download HTML</a>
+  </div>
+  <div style="margin-top:8px;font-size:13px;color:#555">Tip: click markers to see dates, notes and open in Google/Apple/高德地图 (mobile).</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// --- trip data (editable) ---
+const trip = {
+  title: 'Thailand Deep-Dive',
+  dates: '2025-09-27 → 2025-10-05',
+  travelers: ['上海出发', '成都出发']
+};
+
+const stops = [
+  {
+    id:'BKK', name:'Bangkok (曼谷)', coords:[13.7563,100.5018], days:'9/27–9/28',
+    notes:'Grand Palace, Wat Pho, Chinatown, Khlong boat, Asiatique night market'
+  },
+  {
+    id:'PTY', name:'Pattaya (芭提雅)', coords:[12.9236,100.8825], days:'9/29',
+    notes:'Sanctuary of Truth, Pattaya Beach, Walking Street (night)'
+  },
+  {
+    id:'CNX', name:'Chiang Mai (清迈)', coords:[18.7883,98.9853], days:'9/30–10/2',
+    notes:'Old City temples, Doi Suthep, Night Bazaar, cooking class option'
+  },
+  {
+    id:'HKT', name:'Phuket (普吉)', coords:[7.8804,98.3923], days:'10/3–10/5',
+    notes:'Phuket Old Town, island day trip, Kata/Karon beach, Promthep Cape sunset'
+  }
+];
+
+const pois = {
+  BKK:[
+    {n:'Grand Palace',c:[13.7500,100.4913]},
+    {n:'Wat Pho',c:[13.7466,100.4930]},
+    {n:'Yaowarat (Chinatown)',c:[13.7393,100.5101]},
+    {n:'Asiatique The Riverfront',c:[13.7046,100.5089]}
+  ],
+  PTY:[
+    {n:'Sanctuary of Truth',c:[12.9717,100.9042]},
+    {n:'Walking Street',c:[12.9275,100.8672]}
+  ],
+  CNX:[
+    {n:'Wat Phra Singh',c:[18.7889,98.9817]},
+    {n:'Doi Suthep',c:[18.8049,98.9215]},
+    {n:'Chiang Mai Night Bazaar',c:[18.7854,99.0010]}
+  ],
+  HKT:[
+    {n:'Phuket Old Town',c:[7.8840,98.3923]},
+    {n:'Kata Beach',c:[7.8215,98.2956]},
+    {n:'Promthep Cape',c:[7.7613,98.3076]},
+    {n:'Rassada Pier',c:[7.8807,98.4322]}
+  ]
+};
+
+// --- map setup ---
+const map = L.map('map', {zoomControl:true}).setView([15,101],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+// marker icon
+const icon = L.icon({
+  iconUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  iconSize:[25,41], iconAnchor:[12,41], popupAnchor:[1,-34], shadowUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png', shadowSize:[41,41]
+});
+
+let bounds = [];
+
+stops.forEach(s=>{
+  const m = L.marker(s.coords,{icon}).addTo(map);
+  bounds.push(s.coords);
+  const gmaps = `https://maps.google.com/?q=${s.coords[0]},${s.coords[1]}`;
+  const apple = `http://maps.apple.com/?daddr=${s.coords[0]},${s.coords[1]}`;
+  const amap = `https://uri.amap.com/marker?position=${s.coords[1]},${s.coords[0]}&name=${encodeURIComponent(s.name)}`;
+  const html = `<div class="popup"><h3>${s.name}</h3>
+    <p><strong>Dates:</strong> ${s.days}</p>
+    <p><strong>Notes:</strong> ${s.notes}</p>
+    <p><a href="${gmaps}" target="_blank">Open in Google Maps</a> · <a href="${apple}" target="_blank">Apple Maps</a> · <a href="${amap}" target="_blank">高德</a></p>
+    <div><strong>POIs:</strong><br>${(pois[s.id]||[]).map(p=>`• <a href='https://maps.google.com/?q=${p.c[0]},${p.c[1]}' target='_blank'>${p.n}</a>`).join('<br>')}</div>
+  </div>`;
+  m.bindPopup(html);
+});
+
+// draw simple route lines (in planned order)
+const routeCoords = [stops.map(s=>s.coords)];
+routeCoords.forEach(rc=>{ L.polyline(rc,{color:'#3388ff',weight:4,opacity:0.8}).addTo(map); bounds = bounds.concat(rc); });
+
+map.fitBounds(L.latLngBounds(bounds),{padding:[40,40]});
+
+// fit button
+document.getElementById('fitBtn').addEventListener('click',()=>{ map.fitBounds(L.latLngBounds(bounds),{padding:[40,40]}); });
+
+// share / copy link - we create a tiny fragment encoding center/zoom so recipient opens same view
+function makeShareURL(){
+  const c = map.getCenter(); const z = map.getZoom();
+  const fragment = `#lat=${c.lat.toFixed(5)}&lng=${c.lng.toFixed(5)}&z=${z}`;
+  return location.href.split('#')[0] + fragment;
+}
+
+document.getElementById('shareBtn').addEventListener('click',async()=>{
+  const url = makeShareURL();
+  try{ await navigator.clipboard.writeText(url); alert('Share link copied to clipboard. Paste into WeChat to share.'); }
+  catch(e){ prompt('Copy the share link below:', url); }
+});
+
+// download current page as standalone HTML
+const fullHTML = `<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>${trip.title} (Sep 27–Oct 5, 2025)</title>\n<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\">\n<style>html,body,#map{height:100%;margin:0}</style>\n</head>\n<body>\n<div id=\"map\" style=\"height:100vh\"></div>\n<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>\n<script>\n(${encodeURIComponent(document.querySelector? '': '')})\n// Note: this is a trimmed downloadable copy.\n</script>\n</body>\n</html>`;
+
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  const blob = new Blob([document.documentElement.outerHTML],{type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'thailand-itinerary-map.html'; document.body.appendChild(a); a.click(); a.remove();
+});
+
+// open fragment view if present
+(function(){
+  const hash = location.hash.replace('#','');
+  if(!hash) return;
+  const params = new URLSearchParams(hash.replace(/&/g,'&'));
+  const lat = parseFloat(params.get('lat'));
+  const lng = parseFloat(params.get('lng'));
+  const z = parseInt(params.get('z'));
+  if(!isNaN(lat)&&!isNaN(lng)&&!isNaN(z)) map.setView([lat,lng],z);
+})();
+
+</script>
+</body>
+</html>
